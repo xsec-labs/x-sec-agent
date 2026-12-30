@@ -9,9 +9,11 @@ description: 按树状任务组织 Web 安全审查，由主/子 Agent 分工，
 
 ## 执行边界
 
-先读 [运行边界与证据口径](references/security-boundaries.md)。`scope_policy` 只做资产归因，不是访问边界；
+先读 [运行边界与证据口径](references/security-boundaries.md)。主 Agent 的浏览器、被动扫描、证据、报告、审批、CLI、产品问题与 Fake IP 细则在 [运行细则](references/runbook.md)，用到时读对应章节。`scope_policy` 只做资产归因，不是访问边界；
 共享浏览器不提供隔离或额外权限。xSec 不做自动脱敏：任务 payload、共享发现与报告保留
 观察到的原始值，只选取证明问题所需的最小片段。
+
+用 shell 运行 nmap、ping、nc、ssh、dig 等不读代理环境变量的命令前，读 [不经代理的命令](references/proxy-bypass.md)。
 
 ## 已接管的能力（不要自己实现）
 
@@ -45,7 +47,7 @@ description: 按树状任务组织 Web 安全审查，由主/子 Agent 分工，
 - 共享发现知识库（全体可见、按 fingerprint 去重）：`attack_path_finding_add`、`attack_path_findings_list`、`attack_path_finding_delete`（仅主 Agent，清理过时发现）。
 - 子 Agent 编排：`xsec_subagent_dispatch`（主，派发）、`xsec_subagent_register_session`（子，登记）、`xsec_subagent_heartbeat`（子，存活心跳）、`xsec_subagent_complete`（子，正式收口；`status` 取 `done`/`vuln`/`failed`/`cancelled`，未发现漏洞也是 `done`+`conclusion` 说明，没有单独的 not-found 取值）、`xsec_subagent_cancel`（主，收回失控/超预算子 Agent）、`xsec_subagent_status`（主，轮询全部子 Agent 状态）。六个工具的完整时序见下面"子 Agent 派发登记协议"。
 - 页面分组：`xsec_subagent_dispatch` 已原子创建子 Agent 的 page group，不需要先调 `xsec_page_group_create`；`xsec_page_group_use` 只用于设置分组的 current page；浏览器工具透传 `page_group_id` / `page_id`。
-- 主 MCP 里还有同名别名 `xsec_tree_*`、`xsec_shared_finding_*`、`xsec_shared_findings_list`（参数 snake_case，如 `parent_id`），操作同一份数据；以当前 `tools/list` 为准。这组的乐观锁参数是 `expected_revision`（同样取该节点的 `updated_at`，不是独立字段）。
+- 主 MCP 里还有同名别名 `xsec_tree_*`、`xsec_shared_finding_*`、`xsec_shared_findings_list`（参数 snake_case，如 `parent_id`），操作同一份数据。这组的乐观锁参数是 `expected_revision`（同样取该节点的 `updated_at`，不是独立字段）。
 
 ## 子 Agent 派发登记协议
 
@@ -74,10 +76,10 @@ UI 切换规则：点击根节点显示主 Agent 的 session 输出；点击其�
 
 ## 证据分级要求
 
-- UI 可见类 finding：用 MCP 浏览器截图工具保存原始截图，并用 `scripts/annotate_screenshot.py` 红框标注；`screenshot_required: true`。
-- API / passive / 纯协议 / 无可视化类 finding：截图是优先证据但非硬门禁；可用 selected request/response（来自浏览器 network 工具）、请求指纹或完整原始响应作为主证据，并写明 `screenshot_unavailable_reason`。仅在体积受限时截断 body 并注明。
-- 主 Agent 验收 `validated` 报告必须看到可复现证据链：关键截图或等价证据、标明敏感字段处理方式的请求响应摘录及受控原始证据引用、触发条件和影响说明。
-- 未发现/阻断结果优先保存状态截图；无可视化界面时引用能说明覆盖范围或阻断原因的最小证据。
+- UI 可见类 finding：用 `xsec_web_screenshot`（`anchors` 按 DOM 定位自动红框/箭头/地址栏）或 `xsec_evidence_annotate` 标注；`screenshot_required: true`。
+- API / passive / 协议类 finding：优先用 `xsec_traffic_screenshot` 生成仿 Burp 双栏高亮报文图（无截图时附最小原始请求响应并写 `screenshot_unavailable_reason`）。
+- 对话、`xsec_finding_upsert`（含 `evidence_ids`）与报告直接内联 `![图注](evidence://<id>)` 输出图文成果；主 Agent 验收 `validated` 须核对完整证据链。
+- 未发现/阻断优先留状态截图或最小覆盖证据。
 
 ## 渐进式披露
 
