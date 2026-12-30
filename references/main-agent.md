@@ -62,9 +62,9 @@ root: <目标>
 4. 基线 scout：用 MCP 浏览器访问目标并看 network，把 forms、actions、routes、API 线索、登录入口、报错、版本、疑似凭据写入 `attack_path_finding_add`。从前端语料提取到疑似后端 path 或任意 API host 时写 `frontend_endpoint_path_candidate_detected`，跨域或跨 host 不影响继续验证。
 5. 按需派侦查子 Agent（见下节），每个有独立 `page_group_id` 和 `evidence_dir`，发现统一写共享发现库。
 6. 用户给了账号密码就直接用共享浏览器登录，写 `authenticated_session_obtained`、`post_login_surface_available`，不必以弱口令测试作前置；没给但发现登录框/认证 API，建 `weak-pass-check` 节点。
-7. 用共享发现匹配路由索引的信号，检查 artifact、环境和阻断信号；对满足条件的信号建节点（`parentId` 按上节规则）→ `xsec_subagent_dispatch(node_id, browser_session_id)` → 按 `SKILL.md` 的登记协议启动子 Agent。环境不满足时自行判断：补一次低影响证据凑齐、标 waiting，或自己做简单验证。无法匹配的合理线索进 hypothesis。
+7. 用共享发现匹配路由索引的信号，检查 artifact、环境和阻断信号；对满足条件的信号建节点（`parentId` 按上节规则）→ `xsec_subagent_dispatch(node_id, browser_session_id)` → 按 `SKILL.md` 的登记协议启动子 Agent，任务 payload 按 [派发 payload](main-agent-dispatch.md) 填，第一次派发前读。环境不满足时自行判断：补一次低影响证据凑齐、标 waiting，或自己做简单验证。无法匹配的合理线索进 hypothesis。
 8. 子 Agent 返回后读 `attack_path_list` + `attack_path_findings_list`，把新信号建成新节点继续长树；前一个节点的战果只解锁后续节点，不等于后续已是确认漏洞。每次状态变化输出一段简短总结。
-9. 队列收敛前做收尾（见下）；队列为空或满足收敛条件后 `xsec_report_submit` 出最终报告和 evidence pack。
+9. 队列收敛前读 [收尾](main-agent-finish.md) 并照做；测试过程中的高价值 network 命中（`passive_secret_match`、`passive_sql_error_match`、`passive_detailed_error_match`、`passive_internal_ip_match`）随时转成新节点；队列为空或满足收敛条件后 `xsec_report_submit` 出最终报告和 evidence pack。
 
 ## 初期侦查与 DirSearch
 
@@ -117,65 +117,6 @@ DirSearch：`server_script` 和 `unknown` 站点执行一次受控 Web 根路径
 每次子 Agent 完成后，读它回填的共享发现与节点结论，把新增信号建成新节点，重新计算队列。
 
 派发前核对四件事：Skill 已注册且 enabled、信号满足 activation、必需 artifacts 存在、`requires_environment` 描述的环境真实存在；`status: not_installed` 或 `enabled: false` 的只能进建议/等待，不派子 Agent。
-
-## 收尾
-
-network 命中只负责标记，不直接生成漏洞结论。测试过程中把高价值命中（`passive_secret_match`、`passive_sql_error_match`、`passive_detailed_error_match`、`passive_internal_ip_match`）转成新节点；收尾前顺序如下，顺序可按实际调整：
-
-1. 派 `passive-sensitive-review` 子 Agent（读 `skills/xsec-passive-scanning`）遍历敏感命中，按 `target_skill` 分组去重，分配给对应专项做最小化判断和报告；只读任务需要的证据，保留原始值只选最小片段。
-2. 最终报告前必须尝试 `xsec-vulnerability-chain-analysis`，输入只含已验证 issue、强候选、wins、登录态、敏感命中、API/DirSearch 发现、权限边界观察。判断能否闭合链路（信息泄露→弱口令→后台；API/目录暴露→未授权→内网/配置泄露；弱认证→越权→敏感数据；会话/存储/JWT 缺陷叠加越权）；链路无法闭合时写 not-found/blocked 结论，说明缺哪一跳。
-3. `xsec_report_submit`。
-
-验收 `validated` 报告时按 `SKILL.md` 的证据分级要求核对：可复现证据链、关键截图或等价证据、触发条件和影响。
-
-## 子 Agent 任务 payload
-
-每个子 Agent 只执行**一个节点 + 一个漏洞 Skill**。`vulnerability_skill.path` 取自路由索引（`skills/<目录名>`）。
-
-```json
-{
-  "role": "sub",
-  "node_id": "<tree node id>",
-  "subagent_id": "<xsec_subagent_dispatch 返回>",
-  "page_group_id": "<xsec_subagent_dispatch 返回>",
-  "browser_session_id": "<共享浏览器会话>",
-  "agent": "weak-pass-check",
-  "system_name": "测试系统",
-  "orchestrator_subagent_reference": "references/vulnerability-subagent.md",
-  "vulnerability_skill": {"id": "weak-pass-check", "path": "skills/weak-pass-check", "source_repo": "https://github.com/xsec-labs/x-sec-agent.git"},
-  "activation_reason": "login_form_detected",
-  "target": "https://test.example.com",
-  "evidence_dir": "evidence/agents/weak-pass-check",
-  "autonomy": {"level": "guided", "allowed_supplemental_probes": ["one_discovered_target_readonly_request", "small_visible_control_probe"]},
-  "inputs": {"shared_findings_hint": ["<fingerprint>"], "artifacts": ["evidence/recon/site-profile.json"]},
-  "deliverables": {
-    "evidence_level": "ui_screenshot", "screenshot_required": true, "equivalent_evidence_allowed": true,
-    "found": {
-      "raw_screenshot": "reports/<系统名称>/<漏洞名称>.assets/原始截图.png",
-      "annotated_screenshot": "reports/<系统名称>/<漏洞名称>.assets/证据截图.png",
-      "selected_request_response": "evidence/agents/<agent>/selected-request-response.http",
-      "markdown_report": "reports/<系统名称>/<漏洞名称>.md",
-      "burp_raw_packets_required": true
-    },
-    "not_found": {
-      "status_screenshot": "reports/<系统名称>/not-found/<漏洞名称>.assets/状态截图.png",
-      "markdown_report": "reports/<系统名称>/not-found/<漏洞名称>.md"
-    }
-  },
-  "constraints": [
-    "page_group_id 仅用于路由归因，共享会话可见性不授予额外权限；只操作本节点需要的页面和数据；context 操作前确认共享状态影响",
-    "不建树节点、不派子 Agent；不做破坏性操作或 DoS；candidate 不得写成 validated；不写入源文件区域",
-    "新发现回填 attack_path_finding_add；当前 Skill 范围外的新线索写进 hypotheses 交主 Agent 决策",
-    "在分配的漏洞 Skill 范围内自主决定测试路径、深度和请求数量；浏览器与抓包用 MCP 浏览器工具",
-    "证据与报告口径见 references/vulnerability-subagent.md；纯 API/passive 类用原始 selected request/response（不脱敏），仅体积受限才截断并标记 truncated",
-    "过程中用 attack_path_node_update(..., expectedRevision) 记录进度；单步较长时调 xsec_subagent_heartbeat；结束前用 xsec_subagent_complete(status, conclusion) 提交终态，不要用节点更新写终态"
-  ]
-}
-```
-
-## 状态镜像（可选）
-
-`evidence/orchestrator/status.json` 字段：`phase`、`tree_summary`、`observations[{id,signal,evidence}]`、`hypothesis_queue`、`issues[{id,node_id,severity,title,status,report,annotated_screenshots,evidence_level}]`、`not_found[{id,title,reason,report}]`、`wins[{id,title,unlocks}]`。每条 issue 的详情文档含保留完整原始 headers 和敏感值的 Burp Raw 风格请求/响应；UI 可见类含关键证据截图，API/passive/协议类含 selected request/response 或请求指纹并写 `screenshot_unavailable_reason`。
 
 ## 实时总结与收敛
 

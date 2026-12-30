@@ -1,6 +1,6 @@
 ---
 name: x-sec-agent
-description: 按树状任务组织 Web 安全审查，由主/子 Agent 分工，维护资产归因、原始证据与结论。
+description: Web 安全测试的入口。对网站、Web 应用或 API 做渗透测试、漏洞验证、安全审查或出测试报告时使用，也用于被分配测试节点的子 Agent；按树状任务组织主/子 Agent 分工，维护资产归因、原始证据与结论。
 ---
 
 # Web 安全测试编排（树状 · 主/子 Agent）
@@ -87,7 +87,7 @@ UI 切换规则：点击根节点显示主 Agent 的 session 输出；点击其�
 
 | 当前角色/任务 | 读取 |
 | --- | --- |
-| 主 Agent：确认目标、基线 scout、管理测试树、按信号建节点、分配页面分组、派发子 Agent、汇总报告 | `references/main-agent.md` 和 `references/routing-index.md` |
+| 主 Agent：确认目标、基线 scout、管理测试树、按信号建节点、分配页面分组、派发子 Agent、汇总报告 | `references/main-agent.md` 和 `references/routing-index.md`；第一次派发前读 `references/main-agent-dispatch.md`，收尾时读 `references/main-agent-finish.md` |
 | 漏洞测试子 Agent：已收到 `node_id`、`vulnerability_skill`、`page_group_id`、`activation_reason` 等任务 payload，需要测试并生成发现/未发现文档 | `references/vulnerability-subagent.md` |
 | 新增或调整漏洞 Skill 激活条件、场景 playbook、解锁输出 | `config/vulnerability-skills.yaml`；同步更新对应 Skill 的 `## 编排适配`，再运行 `python3 scripts/build_routing_index.py` 重新生成路由索引 |
 

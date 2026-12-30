@@ -32,7 +32,7 @@ xSecAgent 是一套面向 Web 安全测试的 skill 编排项目。它不是“�
 - `scripts/`
   `build_routing_index.py` 生成路由索引（`--check` 只检查是否过期），`test_build_routing_index.py` 是它和文档链接的测试。
 
-- `references/main-agent.md`
+- `references/main-agent.md`（派发 payload 与收尾分别在 `main-agent-dispatch.md`、`main-agent-finish.md`）
   主 Agent 执行指南。描述如何用 MCP 管理测试树、recon、建节点、派子 Agent、页面分组归因和收尾。
 
 - `references/vulnerability-subagent.md`
