@@ -51,7 +51,7 @@
 
 ## 配置
 
-复制或维护 `config/vulnerability-skills.yaml`（可建 `.local.yaml`）。当前把 35 个漏洞测试 Skill 放入 `vulnerability_skills`，把 `xsec-passive-scanning`、`xsec-code-audit-bridge` 和 `xsec-vulnerability-chain-analysis` 放入 `post_processors`，合计覆盖 `skills/` 下全部 38 个 Skill。`adapters.browser` 声明浏览器由 MCP 接管；`mcp_tools` 声明主 Agent 专属与共享工具。未触发或环境不满足的 enabled Skill 保持 idle/blocked；未注册或 disabled 的只记录为建议。
+复制或维护 `config/vulnerability-skills.yaml`（可建 `.local.yaml`）。当前把漏洞测试 Skill 放入 `vulnerability_skills`，把 `xsec-passive-scanning`、`xsec-code-audit-bridge` 和 `xsec-vulnerability-chain-analysis` 放入 `post_processors`，合计覆盖 `skills/` 下全部 Skill。`adapters.browser` 声明浏览器由 MCP 接管；`mcp_tools` 声明主 Agent 专属与共享工具。未触发或环境不满足的 enabled Skill 保持 idle/blocked；未注册或 disabled 的只记录为建议。
 
 ### 自由度配置
 
