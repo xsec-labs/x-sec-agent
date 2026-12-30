@@ -18,11 +18,11 @@
 
 ## 3. 浏览器操作
 
-- `browser_navigate` 默认等 `domcontentloaded`，需要时传 `wait_until=commit|domcontentloaded|load|networkidle`；随后用 `browser_wait_for` 确认业务元素就绪。返回 `navigation_completed=false` 时读当前 URL、snapshot 和 `ready_state` 判断页面是否可用，慢资源不等于导航失败。
+- `browser_navigate` 默认等 `domcontentloaded`，需要时传 `wait_until=commit|domcontentloaded|load|networkidle`；随后用 `browser_wait_for` 确认业务元素就绪。导航超时会报错；先取 snapshot 看当前 URL 和内容判断页面是否可用，慢资源不等于导航失败。
 - `browser_snapshot` 理解页面结构；导航、弹窗、重渲染、表单提交或超时后重新取 snapshot。
 - `browser_click` 返回标签页列表和 `new_tab_indexes`；可能打开新标签时传 `follow_new_tab=true`，再对当前标签重取 snapshot，不要只凭 `clicked=true` 判断已跳转。
 - **locator**：结构化，每个 locator 只用一种方式：`{"role":"button","name":"登录","exact":true}`、`{"label":"用户名"}`、`{"placeholder":"…"}`、`{"text":"…"}`、`{"test_id":"…"}`、`{"css":"…"}`。优先 role/label/placeholder/text/test_id，长 CSS 路径只在必要时用。旧 `selector`、`target`、`element` 会返回 validation_error。`timeout_ms` 取 100–25000。
-- **并发与恢复**：同一 `browser_session_id` 的操作串行执行。`browser_busy`：不要并发重复提交，稍后有限重试，重试前重取 snapshot。`browser_action_timeout`：回读页面实际状态和已完成字段再决定。`browser_bridge_timeout` 或 bridge 关闭：显式重建会话，Host 不自动重建。记录工具名、`request_id`、页面 URL 和错误码。
+- **并发与恢复**：同一 `browser_session_id` 的操作串行执行。操作失败多为 `browser_action_failed`，原因在 `message`：超时先取 snapshot 回读页面实际状态和已完成字段再决定，不要直接重复提交；`message` 含 `browser_bridge_failed` 或提示会话已关闭时显式重建会话，Host 不自动重建；`validation_error` 按提示改参数。记录工具名、`request_id`、页面 URL 和错误码。
 - 返回格式：成功 `{request_id,result}`（含标量、空对象、空数组、null）；失败 MCP `isError:true` 与 `{request_id,tool,error:{code,message}}`。主、子 Agent 共享受管 cookie/storage，Host 验证会话和 lease 后允许 set/delete/clear。
 - `browser_fill_form`：非空 `fields:[{locator,type,value}]`，checkbox 的 value 为布尔，radio 为 true，combobox 为选项值数组。`browser_drag` 用 `start_locator`/`end_locator`。对话框先 `browser_handle_dialog(action:accept|dismiss,prompt_text?)` 再触发动作，用返回的 `dialog_action_id` 调 `browser_dialog_status` 回读。文件上传用 `browser_file_upload(locator,files)`（工作区内 path，或 name/mime_type/content_base64），返回的 `selected` 只说明文件已选入。PDF 证据用 `save_as_evidence`/`evidence_filename`。
 - **网络记录**：`browser_network_requests` 默认返回完整原始 `requestHeaders`/`responseHeaders`，只想要精简索引才传 `include_headers=false`；`browser_network_request(index, part)` 读单条（part 为 all/request/response）。不得对 Authorization、Cookie 等字段自动脱敏。
@@ -47,7 +47,7 @@
 ## 6. 截图与图文取证
 
 - `xsec_web_screenshot`：按 DOM `anchors` 零侵入截图并自动加地址栏与红框箭头；`xsec_traffic_screenshot`：按 `flow_id` 或原始报文生成仿 Burp 双栏高亮图；`xsec_evidence_annotate`：对已有 `source_evidence_id` 二次标注/打码（原图不变）。在对话、发现和报告内联返回的 `![图注](evidence://<id>)`。
-- `browser_take_screenshot` 默认 `data_omitted=true`，存原图传 `save_as_evidence=true`；遇 `screenshot_too_large` 缩小范围。
+- `browser_take_screenshot` 默认 `data_omitted=true`，存原图传 `save_as_evidence=true`；提示截图过大时缩小范围。
 
 ## 7. 正式发现与证据
 
