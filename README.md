@@ -4,6 +4,8 @@
 
 浏览器点击、Playwright 交互和抓包已由本系统 MCP 接管（完整共享浏览器，`page_group_id` 仅作路由归因，抓包用浏览器 network 工具）。**不再使用外部 adapter 或 mitmproxy。**
 
+**本仓库是唯一来源。** Desktop 默认自动拉取 `main` 的最新提交作为当前版本，合并到 `main` 就会到用户手里；xSecDesktop 里的 `resources/skills/x-sec-agent` 是随安装包发布的兜底副本，从本仓库整体复制。改 Skill 先改这里，不要只改 Desktop 的副本。
+
 ## 核心思想
 
 - 先观察，再触发；不要启动时一股脑跑完所有漏洞 Skill。
